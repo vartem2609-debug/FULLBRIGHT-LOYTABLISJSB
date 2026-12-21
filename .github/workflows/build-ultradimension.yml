@@ -1,0 +1,77 @@
+name: ULTRA DIMENSION - Cloud Builder
+
+on:
+  push:
+    paths:
+      - 'UltraDimension/**'
+      - '.github/workflows/build-ultradimension.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-mod:
+    name: Build Minecraft 1.20.1 Forge Mod
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Verify Project Structure
+        shell: bash
+        run: |
+          echo "Checking UltraDimension core files..."
+          test -f UltraDimension/settings.gradle
+          test -f UltraDimension/gradle.properties
+          test -f UltraDimension/build.gradle
+          test -f UltraDimension/src/main/resources/META-INF/mods.toml
+          test -f UltraDimension/src/main/resources/pack.mcmeta
+          test -f UltraDimension/src/main/java/com/ultradimension/UltraDimension.java
+          echo "All core files are present!"
+
+      - name: Build Mod & Create Release Packages
+        working-directory: UltraDimension
+        shell: bash
+        run: |
+          gradle ultraInfo
+          gradle clean build ultraReleaseZip ultraSourceZip --no-daemon --stacktrace
+
+      - name: Validate Output JAR
+        working-directory: UltraDimension
+        shell: bash
+        run: |
+          echo "Verifying generated artifacts..."
+          ls -la build/libs/
+          ls -la build/distributions/
+          test -f build/libs/UltraDimension-1.20.1-Forge-0.1.0.jar
+          echo "Mod JAR compiled and verified successfully!"
+
+      - name: Upload Mod JAR (Ready for PojavLauncher / Mods folder)
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraDimension-1.20.1-Forge-JAR
+          path: UltraDimension/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Complete ZIP Packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraDimension-1.20.1-Forge-ZIP
+          path: UltraDimension/build/distributions/*.zip
+          if-no-files-found: error
+          retention-days: 30
