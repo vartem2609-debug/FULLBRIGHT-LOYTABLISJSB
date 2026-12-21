@@ -1,0 +1,690 @@
+name: ULTRA DIMENSION - AUTO GENERATOR
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ultra-dimension.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  generate-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Generate Forge Project
+        shell: bash
+        run: |
+          set -eu
+
+          mkdir -p UltraDimension
+          cd UltraDimension
+
+          mkdir -p src/main/java/com/ultradimension/client
+          mkdir -p src/main/resources/META-INF
+          mkdir -p src/main/resources/assets/ultradimension/lang
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  gradlePluginPortal()
+                  maven {
+                      url = 'https://maven.minecraftforge.net/'
+                  }
+              }
+          }
+
+          rootProject.name = 'UltraDimension'
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx3G
+          org.gradle.daemon=false
+          org.gradle.parallel=false
+          minecraft_version=1.20.1
+          forge_version=47.3.0
+          mod_version=0.1.0
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'java'
+              id 'net.minecraftforge.gradle' version '6.0.24'
+          }
+
+          group = 'com.ultradimension'
+          version = mod_version
+
+          base {
+              archivesName = 'UltraDimension-1.20.1-Forge'
+          }
+
+          java {
+              toolchain.languageVersion =
+                  JavaLanguageVersion.of(17)
+          }
+
+          minecraft {
+              mappings channel: 'official', version: '1.20.1'
+
+              runs {
+                  configureEach {
+                      workingDirectory project.file('run')
+
+                      mods {
+                          ultradimension {
+                              source sourceSets.main
+                          }
+                      }
+                  }
+
+                  client {
+                  }
+
+                  server {
+                      args '--nogui'
+                  }
+              }
+          }
+
+          repositories {
+              mavenCentral()
+          }
+
+          dependencies {
+              minecraft "net.minecraftforge:forge:1.20.1-47.3.0"
+          }
+
+          tasks.withType(JavaCompile).configureEach {
+              options.encoding = 'UTF-8'
+          }
+
+          tasks.named('jar', Jar).configure {
+              finalizedBy 'reobfJar'
+          }
+          EOF
+
+          cat > src/main/resources/META-INF/mods.toml <<'EOF'
+          modLoader="javafml"
+          loaderVersion="[47,48)"
+          license="All Rights Reserved"
+
+          [[mods]]
+          modId="ultradimension"
+          version="0.1.0"
+          displayName="ULTRA DIMENSION"
+          authors="Ultra Dimension Team"
+          description="Original combat mod and character selection."
+
+          [[dependencies.ultradimension]]
+          modId="forge"
+          mandatory=true
+          versionRange="[47.3.0,48)"
+          ordering="NONE"
+          side="BOTH"
+
+          [[dependencies.ultradimension]]
+          modId="minecraft"
+          mandatory=true
+          versionRange="[1.20.1,1.20.2)"
+          ordering="NONE"
+          side="BOTH"
+          EOF
+
+          cat > src/main/resources/pack.mcmeta <<'EOF'
+          {
+            "pack": {
+              "pack_format": 15,
+              "description": "Ultra Dimension Resources"
+            }
+          }
+          EOF
+
+          cat > src/main/java/com/ultradimension/UltraDimension.java <<'EOF'
+          package com.ultradimension;
+
+          import net.minecraftforge.fml.common.Mod;
+
+          @Mod(UltraDimension.MODID)
+          public class UltraDimension {
+
+              public static final String MODID =
+                  "ultradimension";
+
+              public UltraDimension() {
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/ultradimension/client/UltraKeys.java <<'EOF'
+          package com.ultradimension.client;
+
+          import com.mojang.blaze3d.platform.InputConstants;
+          import net.minecraft.client.KeyMapping;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+          import org.lwjgl.glfw.GLFW;
+
+          @Mod.EventBusSubscriber(
+              modid = "ultradimension",
+              bus = Mod.EventBusSubscriber.Bus.MOD,
+              value = Dist.CLIENT
+          )
+          public final class UltraKeys {
+
+              public static final KeyMapping MENU =
+                  new KeyMapping(
+                      "key.ultradimension.menu",
+                      InputConstants.Type.KEYSYM,
+                      GLFW.GLFW_KEY_U,
+                      "key.categories.ultradimension"
+                  );
+
+              @SubscribeEvent
+              public static void register(
+                  RegisterKeyMappingsEvent event
+              ) {
+                  event.register(MENU);
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/ultradimension/client/UltraEvents.java <<'EOF'
+          package com.ultradimension.client;
+
+          import net.minecraft.client.Minecraft;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.event.TickEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+
+          @Mod.EventBusSubscriber(
+              modid = "ultradimension",
+              value = Dist.CLIENT
+          )
+          public final class UltraEvents {
+
+              @SubscribeEvent
+              public static void tick(
+                  TickEvent.ClientTickEvent event
+              ) {
+                  if (event.phase != TickEvent.Phase.END) {
+                      return;
+                  }
+
+                  Minecraft mc = Minecraft.getInstance();
+
+                  while (UltraKeys.MENU.consumeClick()) {
+
+                      if (mc.player != null
+                          && mc.level != null
+                          && mc.screen == null) {
+
+                          mc.setScreen(new UltraMenu());
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/ultradimension/client/UltraMenu.java <<'EOF'
+          package com.ultradimension.client;
+
+          import net.minecraft.Util;
+          import net.minecraft.client.gui.GuiGraphics;
+          import net.minecraft.client.gui.screens.Screen;
+          import net.minecraft.network.chat.Component;
+
+          public class UltraMenu extends Screen {
+
+              private static final String[] NAMES = {
+                  "RIFT ARCHITECT",
+                  "EMBER SOVEREIGN",
+                  "STORM REVENANT",
+                  "GRAVITY MONARCH"
+              };
+
+              private static final int[] COLORS = {
+                  0xFF40DFFF,
+                  0xFFFF405A,
+                  0xFFFFD45C,
+                  0xFFB46AFF
+              };
+
+              private static final int[][] STATS = {
+                  {9,10,10},
+                  {10,8,8},
+                  {8,7,10},
+                  {10,9,7}
+              };
+
+              private static int savedChoice = 0;
+              private int choice = savedChoice;
+
+              public UltraMenu() {
+                  super(Component.literal("ULTRA DIMENSION"));
+              }
+
+              @Override
+              public void render(
+                  GuiGraphics g,
+                  int mouseX,
+                  int mouseY,
+                  float partialTick
+              ) {
+
+                  double time = Util.getMillis() / 1000.0;
+
+                  int x = (width - 300) / 2;
+                  int y = (height - 210) / 2;
+                  int color = COLORS[choice];
+
+                  g.fillGradient(
+                      0,0,width,height,
+                      0xFF040713,
+                      0xFF170D2C
+                  );
+
+                  for (int i = 0; i < 85; i++) {
+
+                      int px = Math.floorMod(
+                          (int)(i * 83 + time * 8),
+                          Math.max(1,width)
+                      );
+
+                      int py = Math.floorMod(
+                          (int)(i * 47 - time * 12),
+                          Math.max(1,height)
+                      );
+
+                      g.fill(
+                          px,py,px+2,py+2,
+                          0x55000000 | (color & 0xFFFFFF)
+                      );
+                  }
+
+                  g.fill(
+                      x,y,x+300,y+210,
+                      0xEE090D1D
+                  );
+
+                  g.fill(
+                      x,y,x+300,y+2,
+                      color
+                  );
+
+                  g.drawCenteredString(
+                      font,
+                      "ULTRA DIMENSION",
+                      x+150,y+10,
+                      0xFFFFFFFF
+                  );
+
+                  g.drawCenteredString(
+                      font,
+                      "CHARACTER SELECTION",
+                      x+150,y+23,
+                      color
+                  );
+
+                  for (int i = 0; i < NAMES.length; i++) {
+
+                      int cy = y + 42 + i * 28;
+
+                      boolean hover = inside(
+                          mouseX,mouseY,
+                          x+8,cy,104,24
+                      );
+
+                      int bg = choice == i
+                          ? 0xFF28375B
+                          : hover
+                              ? 0xFF202D49
+                              : 0xFF121B31;
+
+                      g.fill(
+                          x+8,cy,x+112,cy+24,bg
+                      );
+
+                      g.fill(
+                          x+8,cy,x+11,cy+24,
+                          COLORS[i]
+                      );
+
+                      g.drawCenteredString(
+                          font,NAMES[i],
+                          x+61,cy+8,
+                          0xFFFFFFFF
+                      );
+                  }
+
+                  int cx = x + 157;
+                  int cy = y + 97;
+
+                  for (int r = 0; r < 3; r++) {
+
+                      for (int a = 0; a < 48; a++) {
+
+                          double angle =
+                              a * Math.PI / 24
+                              + time * (r+1) * 0.4;
+
+                          int radius = 24 + r*6;
+
+                          int px = cx + (int)(
+                              Math.cos(angle) * radius
+                          );
+
+                          int py = cy + (int)(
+                              Math.sin(angle)
+                              * radius * 1.35
+                          );
+
+                          g.fill(
+                              px,py,px+1,py+1,
+                              0x99000000
+                                  | (color & 0xFFFFFF)
+                          );
+                      }
+                  }
+
+                  int bob = (int)(Math.sin(time*2)*3);
+
+                  cy += bob;
+
+                  g.fill(
+                      cx-10,cy-31,
+                      cx+10,cy-12,
+                      0xFF3A4565
+                  );
+
+                  g.fill(
+                      cx-8,cy-28,
+                      cx+8,cy-15,
+                      0xFF101727
+                  );
+
+                  g.fill(
+                      cx-7,cy-24,
+                      cx+7,cy-21,
+                      color
+                  );
+
+                  g.fill(
+                      cx-12,cy-12,
+                      cx+12,cy+14,
+                      0xFF253050
+                  );
+
+                  g.fill(
+                      cx-18,cy-12,
+                      cx-12,cy+13,
+                      color
+                  );
+
+                  g.fill(
+                      cx+12,cy-12,
+                      cx+18,cy+13,
+                      color
+                  );
+
+                  g.fill(
+                      cx-10,cy+14,
+                      cx-1,cy+34,
+                      0xFF344362
+                  );
+
+                  g.fill(
+                      cx+1,cy+14,
+                      cx+10,cy+34,
+                      0xFF344362
+                  );
+
+                  g.fill(
+                      cx-4,cy-5,
+                      cx+4,cy+3,
+                      color
+                  );
+
+                  g.fill(
+                      cx-2,cy-3,
+                      cx+2,cy+1,
+                      0xFFFFFFFF
+                  );
+
+                  String[] labels = {
+                      "POWER",
+                      "DEFENSE",
+                      "SPEED"
+                  };
+
+                  for (int i = 0; i < 3; i++) {
+
+                      int sy = y+48+i*31;
+
+                      g.drawString(
+                          font,
+                          labels[i],
+                          x+207,sy,
+                          0xFFE1E7FF
+                      );
+
+                      for (int k = 0; k < 10; k++) {
+
+                          int sx = x+207+k*8;
+
+                          g.fill(
+                              sx,sy+12,
+                              sx+6,sy+17,
+                              k < STATS[choice][i]
+                                  ? color
+                                  : 0xFF28334D
+                          );
+                      }
+                  }
+
+                  g.drawCenteredString(
+                      font,
+                      "MYTHIC",
+                      x+246,y+145,
+                      0xFFFFD65C
+                  );
+
+                  g.drawCenteredString(
+                      font,
+                      NAMES[choice],
+                      x+150,y+160,
+                      color
+                  );
+
+                  drawButton(
+                      g,x+8,y+177,
+                      138,24,
+                      "BACK",
+                      inside(
+                          mouseX,mouseY,
+                          x+8,y+177,138,24
+                      ),
+                      0xFF8295BB
+                  );
+
+                  drawButton(
+                      g,x+154,y+177,
+                      138,24,
+                      "SELECT",
+                      inside(
+                          mouseX,mouseY,
+                          x+154,y+177,138,24
+                      ),
+                      color
+                  );
+
+                  super.render(
+                      g,mouseX,mouseY,partialTick
+                  );
+              }
+
+              private void drawButton(
+                  GuiGraphics g,
+                  int x,int y,int w,int h,
+                  String text,
+                  boolean hovered,
+                  int color
+              ) {
+
+                  g.fill(
+                      x,y,x+w,y+h,
+                      hovered
+                          ? 0xFF34476A
+                          : 0xFF16203A
+                  );
+
+                  g.fill(
+                      x,y+h-2,x+w,y+h,
+                      color
+                  );
+
+                  g.drawCenteredString(
+                      font,text,
+                      x+w/2,y+8,
+                      hovered
+                          ? color
+                          : 0xFFFFFFFF
+                  );
+              }
+
+              private boolean inside(
+                  double mx,double my,
+                  int x,int y,int w,int h
+              ) {
+                  return mx >= x && mx < x+w
+                      && my >= y && my < y+h;
+              }
+
+              @Override
+              public boolean mouseClicked(
+                  double mx,double my,int button
+              ) {
+
+                  int x = (width-300)/2;
+                  int y = (height-210)/2;
+
+                  if (button == 0) {
+
+                      for (int i=0;i<NAMES.length;i++) {
+
+                          if (inside(
+                              mx,my,
+                              x+8,y+42+i*28,
+                              104,24
+                          )) {
+                              choice=i;
+                              return true;
+                          }
+                      }
+
+                      if (inside(
+                          mx,my,
+                          x+154,y+177,138,24
+                      )) {
+
+                          savedChoice = choice;
+
+                          if (minecraft != null
+                              && minecraft.player != null) {
+
+                              minecraft.player
+                                  .displayClientMessage(
+                                      Component.literal(
+                                          "ULTRA: "
+                                          + NAMES[choice]
+                                      ),
+                                      true
+                                  );
+                          }
+
+                          onClose();
+                          return true;
+                      }
+
+                      if (inside(
+                          mx,my,
+                          x+8,y+177,138,24
+                      )) {
+                          onClose();
+                          return true;
+                      }
+                  }
+
+                  return super.mouseClicked(
+                      mx,my,button
+                  );
+              }
+
+              @Override
+              public boolean isPauseScreen() {
+                  return false;
+              }
+          }
+          EOF
+
+          cat > src/main/resources/assets/ultradimension/lang/ru_ru.json <<'EOF'
+          {
+            "key.ultradimension.menu": "Открыть меню ULTRA",
+            "key.categories.ultradimension": "ULTRA DIMENSION"
+          }
+          EOF
+
+          cat > src/main/resources/assets/ultradimension/lang/en_us.json <<'EOF'
+          {
+            "key.ultradimension.menu": "Open ULTRA menu",
+            "key.categories.ultradimension": "ULTRA DIMENSION"
+          }
+          EOF
+
+          echo "Project generation completed"
+
+      - name: Upload Source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraDimension-Source-1.20.1
+          path: UltraDimension/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Build Minecraft Forge Mod
+        working-directory: UltraDimension
+        run: |
+          gradle --version
+          gradle clean build --no-daemon --stacktrace
+
+      - name: Verify JAR
+        working-directory: UltraDimension
+        run: |
+          test -f build/libs/UltraDimension-1.20.1-Forge-0.1.0.jar
+          jar tf build/libs/UltraDimension-1.20.1-Forge-0.1.0.jar \
+            | grep 'META-INF/mods.toml'
+
+      - name: Upload Minecraft Mod ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraDimension-MOD-Forge-1.20.1
+          path: UltraDimension/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 30
