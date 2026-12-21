@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories {
+
+        maven {
+            name = 'MinecraftForge'
+            url = uri('https://maven.minecraftforge.net/')
+        }
+
+        gradlePluginPortal()
+
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'UltraDimension'
