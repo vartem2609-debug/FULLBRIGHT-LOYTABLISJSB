@@ -1,0 +1,69 @@
+name: ULTRA DIMENSION - Forge Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Check project files
+        run: |
+          if [ ! -f build.gradle ]; then
+            echo "Ошибка: отсутствует build.gradle"
+            exit 1
+          fi
+
+      - name: Build Minecraft Forge Mod
+        run: gradle clean build --no-daemon --stacktrace
+
+      - name: Prepare JAR
+        run: |
+          mkdir -p release
+          find build/libs -maxdepth 1 \
+            -name "*.jar" \
+            ! -name "*-sources.jar" \
+            ! -name "*-javadoc.jar" \
+            -exec cp {} release/ \;
+
+          test -n "$(ls -A release)"
+
+      - name: Upload Minecraft Mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraDimension-Mod
+          path: release/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Source Code
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraDimension-Source
+          path: |
+            src/
+            build.gradle
+            settings.gradle
+            gradle.properties
+          if-no-files-found: error
+          retention-days: 30
