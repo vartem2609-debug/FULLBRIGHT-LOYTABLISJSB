@@ -1,0 +1,338 @@
+plugins {
+    id 'java'
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version "${forgegradle_version}"
+}
+
+// ==========================================
+// ULTRA DIMENSION
+// Minecraft 1.20.1 Forge
+// ==========================================
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = "UltraDimension-${minecraft_version}-Forge"
+}
+
+// ==========================================
+// JAVA CONFIGURATION
+// ==========================================
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(
+                java_version.toInteger()
+        )
+    }
+
+    withSourcesJar()
+}
+
+// ==========================================
+// MINECRAFT CONFIGURATION
+// ==========================================
+
+minecraft {
+
+    mappings channel: mapping_channel,
+             version: mapping_version
+
+    copyIdeResources = true
+
+    runs {
+
+        configureEach {
+
+            workingDirectory project.file('run')
+
+            property 'forge.logging.markers',
+                    'REGISTRIES'
+
+            property 'forge.logging.console.level',
+                    'info'
+
+            mods {
+                ultradimension {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+
+            property 'forge.enabledGameTestNamespaces',
+                    mod_id
+        }
+
+        server {
+
+            property 'forge.enabledGameTestNamespaces',
+                    mod_id
+
+            args '--nogui'
+        }
+
+        gameTestServer {
+
+            property 'forge.enabledGameTestNamespaces',
+                    mod_id
+        }
+
+        data {
+
+            workingDirectory project.file('run-data')
+
+            args '--mod', mod_id,
+                 '--all',
+                 '--output',
+                 file('src/generated/resources/'),
+                 '--existing',
+                 file('src/main/resources/')
+        }
+    }
+}
+
+// ==========================================
+// GENERATED RESOURCES
+// ==========================================
+
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+}
+
+// ==========================================
+// REPOSITORIES
+// ==========================================
+
+repositories {
+
+    mavenCentral()
+
+    maven {
+        name = 'MinecraftForge'
+        url = uri('https://maven.minecraftforge.net/')
+    }
+
+    maven {
+        name = 'GeckoLib'
+        url = uri('https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/')
+
+        content {
+            includeGroup 'software.bernie.geckolib'
+        }
+    }
+}
+
+// ==========================================
+// DEPENDENCIES
+// ==========================================
+
+dependencies {
+
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // GeckoLib will be enabled after
+    // the first successful Forge build.
+
+    // implementation fg.deobf(
+    //     "software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckolib_version}"
+    // )
+}
+
+// ==========================================
+// RESOURCE PROCESSING
+// ==========================================
+
+tasks.named('processResources', ProcessResources).configure {
+
+    def replaceProperties = [
+
+        minecraft_version:
+                minecraft_version,
+
+        minecraft_version_range:
+                minecraft_version_range,
+
+        forge_version:
+                forge_version,
+
+        forge_version_range:
+                forge_version_range,
+
+        loader_version_range:
+                loader_version_range,
+
+        mod_id:
+                mod_id,
+
+        mod_name:
+                mod_name,
+
+        mod_license:
+                mod_license,
+
+        mod_version:
+                mod_version,
+
+        mod_authors:
+                mod_authors,
+
+        mod_description:
+                mod_description
+    ]
+
+    inputs.properties replaceProperties
+
+    filesMatching([
+        'META-INF/mods.toml',
+        'pack.mcmeta'
+    ]) {
+
+        expand replaceProperties
+    }
+}
+
+// ==========================================
+// JAVA COMPILATION
+// ==========================================
+
+tasks.withType(JavaCompile).configureEach {
+
+    options.encoding = 'UTF-8'
+
+    options.incremental = true
+}
+
+// ==========================================
+// JAR CONFIGURATION
+// ==========================================
+
+tasks.named('jar', Jar).configure {
+
+    manifest {
+        attributes([
+
+            'Specification-Title':
+                    mod_name,
+
+            'Specification-Vendor':
+                    mod_authors,
+
+            'Specification-Version':
+                    '1',
+
+            'Implementation-Title':
+                    mod_name,
+
+            'Implementation-Version':
+                    project.version.toString(),
+
+            'Implementation-Vendor':
+                    mod_authors,
+
+            'Minecraft-Version':
+                    minecraft_version,
+
+            'Forge-Version':
+                    forge_version
+
+        ])
+    }
+
+    finalizedBy 'reobfJar'
+}
+
+// ==========================================
+// BUILD INFORMATION
+// ==========================================
+
+tasks.register('ultraInfo') {
+
+    group = 'Ultra Dimension'
+
+    description = 'Displays Ultra Dimension build information'
+
+    doLast {
+
+        println '===================================='
+        println '         ULTRA DIMENSION'
+        println '===================================='
+
+        println "Mod: ${mod_name}"
+        println "Mod ID: ${mod_id}"
+        println "Version: ${mod_version}"
+        println "Minecraft: ${minecraft_version}"
+        println "Forge: ${forge_version}"
+        println "Java: ${java_version}"
+        println "Author: ${mod_authors}"
+
+        println '===================================='
+    }
+}
+
+// ==========================================
+// SOURCE CODE ZIP
+// ==========================================
+
+tasks.register('ultraSourceZip', Zip) {
+
+    group = 'Ultra Dimension'
+
+    description = 'Creates a ZIP archive of the mod source'
+
+    archiveFileName.set(
+        "UltraDimension-Source-${mod_version}.zip"
+    )
+
+    destinationDirectory.set(
+        layout.buildDirectory.dir('distributions')
+    )
+
+    from(projectDir) {
+
+        include 'src/**'
+        include 'build.gradle'
+        include 'settings.gradle'
+        include 'gradle.properties'
+        include 'gradle/**'
+        include 'gradlew'
+        include 'gradlew.bat'
+
+        exclude 'build/**'
+        exclude '.gradle/**'
+        exclude 'run/**'
+        exclude '.idea/**'
+    }
+}
+
+// ==========================================
+// RELEASE ZIP
+// ==========================================
+
+tasks.register('ultraReleaseZip', Zip) {
+
+    group = 'Ultra Dimension'
+
+    description = 'Creates a release ZIP containing the mod JAR'
+
+    dependsOn 'jar'
+    dependsOn 'reobfJar'
+
+    archiveFileName.set(
+        "UltraDimension-${minecraft_version}-Forge-${mod_version}.zip"
+    )
+
+    destinationDirectory.set(
+        layout.buildDirectory.dir('distributions')
+    )
+
+    from(tasks.named('jar', Jar).flatMap {
+        it.archiveFile
+    }) {
+        into 'mods'
+    }
+}
